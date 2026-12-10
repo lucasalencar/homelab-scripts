@@ -36,7 +36,8 @@ tailscale_ensure_tun "$container_id" "$LXC_CONF_DIR" || exit 1
 tailscale_ensure_forwarding "$container_id" || exit 1
 
 log_step "Updating packages inside container $container_id..."
-pct exec "$container_id" -- apt update
+pct exec "$container_id" -- apt update -y
+pct exec "$container_id" -- apt upgrade -y
 pct exec "$container_id" -- apt install -y --only-upgrade tailscale
 
 tailscale_set_routes "$container_id" "$LAN_CIDR" || exit 1
