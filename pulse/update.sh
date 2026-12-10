@@ -19,6 +19,10 @@ fi
 
 log_info "Identified Container ID: $container_id"
 
+log_step "Running apt update and upgrade inside container $container_id..."
+pct exec "$container_id" -- apt update
+pct exec "$container_id" -- apt upgrade -y
+
 # Re-running the community script updates Pulse in place when the
 # container already exists (their documented update flow).
 log_step "Re-running community Pulse script (updates in place)..."
