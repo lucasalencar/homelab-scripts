@@ -279,6 +279,8 @@ teardown() {
 
   run bash "$REPO_ROOT/tailscale/update.sh"
   [ "$status" -eq 0 ]
+  grep -q "pct exec 110 -- apt update" "$MOCK_LOG"
+  grep -q "pct exec 110 -- apt upgrade -y" "$MOCK_LOG"
   grep -q "pct exec 110 -- apt install -y --only-upgrade tailscale" "$MOCK_LOG"
   grep -q "pct exec 110 -- sysctl -w net.ipv4.ip_forward=1" "$MOCK_LOG"
   grep -q "tailscale set --advertise-routes=" "$MOCK_LOG"
