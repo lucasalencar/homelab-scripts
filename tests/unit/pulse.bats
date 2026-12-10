@@ -83,6 +83,15 @@ COMMUNITY_CT="https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main
 # pulse/update.sh — re-runs the community script (in-place update)
 # -------------------------------------------------------------------
 
+@test "pulse update patches OS packages before re-running community script" {
+  export MOCK_PCT_LIST=$'VMID       Status     Lock         Name\n107        running                 pulse'
+
+  run bash "$REPO_ROOT/pulse/update.sh" 2>&1
+  [ "$status" -eq 0 ]
+  /usr/bin/grep -q "pct exec 107 -- apt update" "$MOCK_LOG"
+  /usr/bin/grep -q "pct exec 107 -- apt upgrade -y" "$MOCK_LOG"
+}
+
 @test "pulse update re-runs the community script when container exists" {
   export MOCK_PCT_LIST=$'VMID       Status     Lock         Name\n107        running                 pulse'
 
