@@ -23,10 +23,12 @@ log_step "Running apt update and upgrade inside container $container_id..."
 pct exec "$container_id" -- apt update
 pct exec "$container_id" -- apt upgrade -y
 
-# Re-running the community script updates Pulse in place when the
-# container already exists (their documented update flow).
-log_step "Re-running community Pulse script (updates in place)..."
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/pulse.sh)"
+# The community ct/pulse.sh dispatches on pveversion: on the host it
+# creates a new container, inside the container it runs update_script().
+# Running it on the host here would clone instead of update, so exec
+# inside the existing container where it takes the update path.
+log_step "Updating Pulse in place inside container $container_id..."
+pct exec "$container_id" -- bash -c 'curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/pulse.sh | bash'
 
 log_success "Pulse update process complete!"
 

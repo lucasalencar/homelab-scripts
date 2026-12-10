@@ -98,6 +98,11 @@ COMMUNITY_CT="https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main
   run bash "$REPO_ROOT/pulse/update.sh" 2>&1
   [ "$status" -eq 0 ]
   /usr/bin/grep -q -- "$COMMUNITY_CT" "$REPO_ROOT/pulse/update.sh"
+  # Must run inside the container: ct/pulse.sh creates on host (pveversion),
+  # updates only inside (no pveversion). Host-side curl would mean a clone.
+  /usr/bin/grep -q "pct exec 107 -- bash -c.*ct/pulse.sh" "$MOCK_LOG"
+  run /usr/bin/grep -q "^curl.*ct/pulse.sh" "$MOCK_LOG"
+  [ "$status" -ne 0 ]
 }
 
 @test "pulse update fails when container not found" {
