@@ -45,6 +45,13 @@ else
     log_info "Found existing starr container (ID: $container_id) — reusing"
 fi
 
+# Starr must keep a stable IP: Caddy reverse_proxy entries and Pulse TCP
+# checks point at it. Pin it (idempotent; restarts the CT only when the
+# address changes). Follows the AdGuard precedent (DHCP leases from the
+# Xiaomi router are lost and never renewed). Other packages stay on DHCP.
+pct start "$container_id" 2>/dev/null || true
+ensure_static_ip "$container_id" "${STARR_STATIC_IP:-192.168.31.149/24}" "${LAN_GATEWAY:-192.168.31.1}" || exit 1
+
 # --- 2. Ensure media folders ---
 log_step "Ensuring download/media folders..."
 mkdir -p /tank/data/mediaserver/downloads/{series,movies,music,shows}

@@ -28,7 +28,8 @@ teardown() {
 
 @test "starr install creates new container with 6GB RAM and 1GB swap" {
   export MOCK_PCT_LIST="VMID       Status     Lock         Name"
-  export MOCK_PCT_CONFIG="hostname: test"
+  export MOCK_PCT_CONFIG="hostname: test
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:5B:60:36,ip=dhcp"
   export MOCK_PCT_EXEC_ID_U_root="0"
 
   run bash "$REPO_ROOT/starr/install.sh" 2>&1
@@ -39,7 +40,8 @@ teardown() {
 
 @test "starr install creates new container and pushes provision script when not exists" {
   export MOCK_PCT_LIST="VMID       Status     Lock         Name"
-  export MOCK_PCT_CONFIG="hostname: test"
+  export MOCK_PCT_CONFIG="hostname: test
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:5B:60:36,ip=dhcp"
   # Starr apps run as root (tarballs create no service users) — only root UID is resolved
   export MOCK_PCT_EXEC_ID_U_root="0"
 
@@ -62,7 +64,8 @@ teardown() {
 
 @test "starr install reuses existing container and still provisions" {
   export MOCK_PCT_LIST=$'VMID       Status     Lock         Name\n105        running                 starr'
-  export MOCK_PCT_CONFIG="hostname: starr"
+  export MOCK_PCT_CONFIG="hostname: starr
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:5B:60:36,ip=dhcp"
   export MOCK_PCT_EXEC_ID_U_root="0"
 
   run bash "$REPO_ROOT/starr/install.sh" 2>&1
@@ -75,7 +78,8 @@ teardown() {
 
 @test "starr install succeeds with root ACL when service users do not exist" {
   export MOCK_PCT_LIST=$'VMID       Status     Lock         Name\n105        running                 starr'
-  export MOCK_PCT_CONFIG="hostname: starr"
+  export MOCK_PCT_CONFIG="hostname: starr
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:5B:60:36,ip=dhcp"
   # No service users in container (tarballs create none) — root still resolves
   export MOCK_PCT_EXEC_ID_U_prowlarr=""
   export MOCK_PCT_EXEC_ID_U_sonarr=""
@@ -90,7 +94,8 @@ teardown() {
 
 @test "starr install fails when root UID cannot be resolved" {
   export MOCK_PCT_LIST=$'VMID       Status     Lock         Name\n105        running                 starr'
-  export MOCK_PCT_CONFIG="hostname: starr"
+  export MOCK_PCT_CONFIG="hostname: starr
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:5B:60:36,ip=dhcp"
   export MOCK_PCT_EXEC_ID_U_root=""
 
   run bash "$REPO_ROOT/starr/install.sh" 2>&1
@@ -100,12 +105,38 @@ teardown() {
 
 @test "starr install fails when provision push fails" {
   export MOCK_PCT_LIST=$'VMID       Status     Lock         Name\n105        running                 starr'
-  export MOCK_PCT_CONFIG="hostname: starr"
+  export MOCK_PCT_CONFIG="hostname: starr
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:5B:60:36,ip=dhcp"
   export MOCK_PCT_PUSH_FAIL=1
 
   run bash "$REPO_ROOT/starr/install.sh" 2>&1
   [ "$status" -ne 0 ]
   [[ "$output" == *"Failed to install Starr apps"* ]] || [[ "$output" == *"Failed to push"* ]] || [[ "$output" == *"Failed to execute"* ]]
+}
+
+@test "starr install pins its own static IP" {
+  export MOCK_PCT_LIST=$'VMID       Status     Lock         Name\n105        running                 starr'
+  export MOCK_PCT_CONFIG="hostname: starr
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:5B:60:36,ip=dhcp"
+  export MOCK_PCT_STATUS="status: running"
+  export MOCK_PCT_EXEC_ID_U_root="0"
+
+  run bash "$REPO_ROOT/starr/install.sh" 2>&1
+  [ "$status" -eq 0 ]
+  /usr/bin/grep -q "^pct set 105 -net0 .*ip=192.168.31.149/24,gw=192.168.31.1" "$MOCK_LOG"
+}
+
+@test "starr install honors STARR_STATIC_IP override" {
+  export MOCK_PCT_LIST=$'VMID       Status     Lock         Name\n105        running                 starr'
+  export MOCK_PCT_CONFIG="hostname: starr
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:5B:60:36,ip=dhcp"
+  export MOCK_PCT_STATUS="status: running"
+  export MOCK_PCT_EXEC_ID_U_root="0"
+  export STARR_STATIC_IP="192.168.31.150/24"
+
+  run bash "$REPO_ROOT/starr/install.sh" 2>&1
+  [ "$status" -eq 0 ]
+  /usr/bin/grep -q "^pct set 105 -net0 .*ip=192.168.31.150/24,gw=192.168.31.1" "$MOCK_LOG"
 }
 
 # -------------------------------------------------------------------
@@ -114,7 +145,8 @@ teardown() {
 
 @test "starr update pushes update script and succeeds" {
   export MOCK_PCT_LIST=$'VMID       Status     Lock         Name\n105        running                 starr'
-  export MOCK_PCT_CONFIG="hostname: starr"
+  export MOCK_PCT_CONFIG="hostname: starr
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:5B:60:36,ip=dhcp"
 
   run bash "$REPO_ROOT/starr/update.sh" 2>&1
   [ "$status" -eq 0 ]
@@ -132,7 +164,8 @@ teardown() {
 
 @test "starr update fails when update script exec fails" {
   export MOCK_PCT_LIST=$'VMID       Status     Lock         Name\n105        running                 starr'
-  export MOCK_PCT_CONFIG="hostname: starr"
+  export MOCK_PCT_CONFIG="hostname: starr
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:5B:60:36,ip=dhcp"
   export MOCK_PCT_EXEC_FAIL=1
 
   run bash "$REPO_ROOT/starr/update.sh" 2>&1

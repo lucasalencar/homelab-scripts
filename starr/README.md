@@ -84,6 +84,8 @@ bash starr/configure.sh --skip-qbit --skip-auth --skip-bazarr --skip-flaresolver
 
 Single CT = single IP, 5 public ports. `caddy/generate-caddyfile.sh` detects all listening ports and prompts for one subdomain per port — answer yes to multi-service for `starr`.
 
+The CT uses a static IP (default `192.168.31.149/24`, override via `STARR_STATIC_IP`, gateway via `LAN_GATEWAY`) so Caddy and Pulse targets survive router DHCP churn. See `starr/install.sh`.
+
 FlareSolverr is deliberately bound to `127.0.0.1`: only Prowlarr (same CT) talks to it, so it must **not** get a Caddy entry and is never exposed on the LAN.
 
 Append to `caddy/Caddyfile.local` (replace `<IP>` with `starr` IP from install log):
