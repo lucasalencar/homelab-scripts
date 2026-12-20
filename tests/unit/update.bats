@@ -22,19 +22,38 @@ teardown() {
 
 @test "update.sh handles specific package argument" {
   mkdir -p "$MOCK_TMPDIR/fakepkg"
-  echo '#!/bin/bash
-echo "fake update ran"
-' > "$MOCK_TMPDIR/fakepkg/update.sh"
-  chmod +x "$MOCK_TMPDIR/fakepkg/update.sh"
-  run bash "$REPO_ROOT/update.sh" "fakepkg" 2>&1
-  [[ "$output" == *"No update script found for package 'fakepkg'"* ]]
+  printf '#!/bin/bash\necho "fake update ran"\n' > "$MOCK_TMPDIR/fakepkg/update.sh"
+  run bash -c 'cd "$MOCK_TMPDIR" && bash "$REPO_ROOT/update.sh" fakepkg 2>&1'
   [ "$status" -eq 0 ]
+  [[ "$output" == *"fake update ran"* ]]
 }
 
-@test "update.sh discovers all packages when no args" {
-  # Should find at least jellyfin, caddy, etc.
-  run bash "$REPO_ROOT/update.sh" 2>&1
-  # Will attempt to run real updates but mocked pct should handle
-  # At least should not error on discovery
-  [ "$status" -eq 0 ] || [[ "$output" == *"update"* ]]
+@test "update.sh warns for unknown package argument" {
+  run bash -c 'cd "$MOCK_TMPDIR" && bash "$REPO_ROOT/update.sh" fakepkg 2>&1'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"No update script found for package 'fakepkg'"* ]]
+}
+
+@test "update.sh discovers only top-level package update scripts" {
+  mkdir -p "$MOCK_TMPDIR/alpha" "$MOCK_TMPDIR/nested/deep"
+  printf '#!/bin/bash\necho "alpha update ran"\n' > "$MOCK_TMPDIR/alpha/update.sh"
+  printf '#!/bin/bash\necho "nested update ran"\n' > "$MOCK_TMPDIR/nested/deep/update.sh"
+
+  run bash -c 'cd "$MOCK_TMPDIR" && bash "$REPO_ROOT/update.sh" 2>&1'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"alpha update ran"* ]]
+  [[ "$output" != *"nested update ran"* ]]
+  [[ "$output" != *"Executing update for: deep"* ]]
+}
+
+@test "update.sh continues after a package failure but exits non-zero with summary" {
+  mkdir -p "$MOCK_TMPDIR/failing" "$MOCK_TMPDIR/healthy"
+  printf '#!/bin/bash\necho "failing update ran"\nexit 1\n' > "$MOCK_TMPDIR/failing/update.sh"
+  printf '#!/bin/bash\necho "healthy update ran"\n' > "$MOCK_TMPDIR/healthy/update.sh"
+
+  run bash -c 'cd "$MOCK_TMPDIR" && bash "$REPO_ROOT/update.sh" 2>&1'
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"healthy update ran"* ]]
+  [[ "$output" == *"Update failed for failing"* ]]
+  [[ "$output" == *"Failed updates: failing"* ]]
 }

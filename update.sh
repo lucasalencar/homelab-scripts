@@ -26,8 +26,8 @@ if [ $# -gt 0 ]; then
     done
 else
     echo "No packages specified. Discovering all update scripts..."
-    # Find all update.sh files in subdirectories (excluding root script)
-    UPDATE_SCRIPTS=$(find . -mindepth 2 -name "update.sh" | sort)
+    # Find package-level update scripts only (never nested container helpers)
+    UPDATE_SCRIPTS=$(find . -mindepth 2 -maxdepth 2 -name "update.sh" | sort)
 fi
 
 if [ -z "$UPDATE_SCRIPTS" ]; then
@@ -35,6 +35,7 @@ if [ -z "$UPDATE_SCRIPTS" ]; then
     exit 0
 fi
 
+failed_packages=()
 for script in $UPDATE_SCRIPTS; do
     script_abs_path=$(realpath "$script")
     script_dir=$(dirname "$script_abs_path")
@@ -45,8 +46,15 @@ for script in $UPDATE_SCRIPTS; do
     log_info "Path: $script"
 
     # Execute the script in its own directory
-    (cd "$script_dir" && bash "./update.sh") || log_error "Update failed for $script_name. Continuing with others..."
+    if ! (cd "$script_dir" && bash "./update.sh"); then
+        log_error "Update failed for $script_name. Continuing with others..."
+        failed_packages+=("$script_name")
+    fi
 done
 
 echo ""
+if [ "${#failed_packages[@]}" -gt 0 ]; then
+    log_error "Failed updates: ${failed_packages[*]}"
+    exit 1
+fi
 log_success "All update processes completed!"
