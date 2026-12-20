@@ -367,7 +367,7 @@ container_apt() {
 # qm guest exec waits at most --timeout seconds; when it fires it prints
 # {"pid": N} while the guest keeps running the command. This polls
 # exec-status until the command exits and returns the guest exit code, so
-# long upgrades don't abort the caller. Prints the final result JSON.
+# long upgrades don't abort the caller. Streams the guest's stdout/stderr.
 # Poll interval honors GUEST_EXEC_WAIT_SLEEP (default 10s, instant under mocks).
 # Usage: guest_exec_wait <vmid> [timeout_secs] [max_polls] -- <command> [args...]
 guest_exec_wait() {
@@ -414,7 +414,15 @@ guest_exec_wait() {
             return 1
         fi
     fi
-    echo "$result"
+    local out_data err_data
+    out_data=$(echo "$result" | jq -r '.["out-data"] // empty' 2>/dev/null || true)
+    err_data=$(echo "$result" | jq -r '.["err-data"] // empty' 2>/dev/null || true)
+    if [ -n "$out_data" ]; then
+        printf '%s\n' "$out_data"
+    fi
+    if [ -n "$err_data" ]; then
+        printf '%s\n' "$err_data" >&2
+    fi
     exitcode=$(echo "$result" | jq -r '.exitcode // 1' 2>/dev/null || true)
     if ! [[ "$exitcode" =~ ^[0-9]+$ ]]; then
         exitcode=1
