@@ -20,7 +20,7 @@ fi
 log_info "Container ID: $container_id"
 
 log_step "Running apt update and upgrade inside container $container_id..."
-pct exec "$container_id" -- apt update
-pct exec "$container_id" -- apt upgrade -y
+container_apt "$container_id" update
+container_apt "$container_id" upgrade -y
 
 log_success "qBittorrent update complete!"

@@ -13,13 +13,13 @@ log_step "Starting Proxmox VE update"
 require_root
 
 log_step "Updating package list..."
-apt-get update
+apt_get_noninteractive update
 
 log_step "Updating installed packages..."
-apt-get dist-upgrade -y
+apt_get_noninteractive dist-upgrade -y
 
 log_step "Cleaning up unnecessary packages..."
-apt-get autoremove -y
-apt-get autoclean
+apt_get_noninteractive autoremove -y
+apt_get_noninteractive autoclean
 
 log_success "Update completed successfully!"

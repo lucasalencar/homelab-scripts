@@ -22,11 +22,11 @@ log_info "Identified Container ID: $container_id"
 
 # 2. Install Jellyfin first to resolve dependency swaps (e.g. ffmpeg7 -> ffmpeg8)
 log_step "Installing Jellyfin updates inside container $container_id..."
-pct exec "$container_id" -- apt update
-pct exec "$container_id" -- apt install jellyfin jellyfin-server jellyfin-web -y
+container_apt "$container_id" update
+container_apt "$container_id" -y install jellyfin jellyfin-server jellyfin-web
 
 # 3. Upgrade remaining packages
 log_step "Running apt upgrade inside container $container_id..."
-pct exec "$container_id" -- apt upgrade -y
+container_apt "$container_id" upgrade -y
 
 log_success "Jellyfin update and synchronization process complete!"

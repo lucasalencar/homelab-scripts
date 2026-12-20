@@ -338,6 +338,31 @@ wait_vm_ready() {
     return 1
 }
 
+APT_NONINTERACTIVE_ENV=(DEBIAN_FRONTEND=noninteractive LC_ALL=C UCF_FORCE_CONFFOLD=1 APT_LISTCHANGES_FRONTEND=none)
+APT_NONINTERACTIVE_OPTS=(-o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold")
+
+# Runs apt-get on the host without prompts and preserving local config files.
+# Usage: apt_get_noninteractive <apt-get args...>
+apt_get_noninteractive() {
+    env "${APT_NONINTERACTIVE_ENV[@]}" apt-get "${APT_NONINTERACTIVE_OPTS[@]}" "$@"
+}
+
+# Runs apt-get inside a container with the same noninteractive defaults.
+# Usage: container_apt <container_id> <apt-get args...>
+container_apt() {
+    local container_id="${1:-}"
+    if [ -z "$container_id" ]; then
+        log_error "container_apt: missing container_id"
+        return 1
+    fi
+    shift
+    if [ "$#" -eq 0 ]; then
+        log_error "container_apt: missing apt-get arguments"
+        return 1
+    fi
+    pct exec "$container_id" -- env "${APT_NONINTERACTIVE_ENV[@]}" apt-get "${APT_NONINTERACTIVE_OPTS[@]}" "$@"
+}
+
 # Runs a command in a VM via the guest agent, surviving the exec timeout.
 # qm guest exec waits at most --timeout seconds; when it fires it prints
 # {"pid": N} while the guest keeps running the command. This polls

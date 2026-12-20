@@ -80,8 +80,8 @@ teardown() {
 @test "jellyfin update installs jellyfin without --only-upgrade" {
   # --only-upgrade ignores not-yet-installed packages (e.g. ffmpeg8),
   # so the jellyfin install must be plain to allow new deps.
-  /bin/grep -q "apt install.*jellyfin" "$REPO_ROOT/jellyfin/update.sh"
-  run /bin/grep "apt install.*--only-upgrade.*jellyfin" "$REPO_ROOT/jellyfin/update.sh"
+  /bin/grep -Eq "container_apt.*install jellyfin" "$REPO_ROOT/jellyfin/update.sh"
+  run /bin/grep "install.*--only-upgrade.*jellyfin" "$REPO_ROOT/jellyfin/update.sh"
   [ "$status" -ne 0 ]
 }
 
@@ -90,8 +90,9 @@ teardown() {
   export MOCK_PCT_CONFIG="hostname: jellyfin"
   run bash "$REPO_ROOT/jellyfin/update.sh" 2>&1
   [ "$status" -eq 0 ]
-  install_line=$(/bin/grep -n "apt install" "$MOCK_LOG" | /usr/bin/head -1 | /usr/bin/cut -d: -f1)
-  upgrade_line=$(/bin/grep -n "apt upgrade" "$MOCK_LOG" | /usr/bin/head -1 | /usr/bin/cut -d: -f1)
+  /usr/bin/grep -q "pct exec 101 -- env .*apt-get .*update$" "$MOCK_LOG"
+  install_line=$(/bin/grep -n "apt-get .*install jellyfin" "$MOCK_LOG" | /usr/bin/head -1 | /usr/bin/cut -d: -f1)
+  upgrade_line=$(/bin/grep -n "apt-get .*upgrade -y" "$MOCK_LOG" | /usr/bin/head -1 | /usr/bin/cut -d: -f1)
   [ -n "$install_line" ]
   [ -n "$upgrade_line" ]
   [ "$install_line" -lt "$upgrade_line" ]

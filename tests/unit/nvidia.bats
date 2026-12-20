@@ -226,7 +226,7 @@ _fake_dev_nodes() {
 
   run bash "$REPO_ROOT/nvidia/update.sh"
   [ "$status" -eq 0 ]
-  /bin/grep -q "^apt-get update" "$MOCK_LOG"
+  /bin/grep -q "^apt-get -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold update$" "$MOCK_LOG"
   /bin/grep -q "nvidia-driver-cuda" "$MOCK_LOG"
   /bin/grep -q "nvidia-kernel-open-dkms" "$MOCK_LOG"
   /bin/grep -q "proxmox-headers-7.0.14-17-pve" "$MOCK_LOG"

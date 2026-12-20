@@ -22,8 +22,8 @@ log_info "Identified Container ID: $container_id"
 
 # 2. Execute update inside the container
 log_step "Running apt update and upgrade inside container $container_id..."
-pct exec "$container_id" -- apt update
-pct exec "$container_id" -- apt upgrade -y
+container_apt "$container_id" update
+container_apt "$container_id" upgrade -y
 
 # 3. Specifically update CasaOS components if needed
 # CasaOS usually updates via its own script or via apt if installed that way.

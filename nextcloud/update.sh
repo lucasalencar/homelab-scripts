@@ -20,8 +20,8 @@ fi
 log_info "Identified Container ID: $container_id"
 
 log_step "Running apt update and upgrade inside container $container_id..."
-pct exec "$container_id" -- apt update
-pct exec "$container_id" -- apt upgrade -y
+container_apt "$container_id" update
+container_apt "$container_id" upgrade -y
 
 log_step "Running NextcloudPi update..."
 pct exec "$container_id" -- bash -c "ncp-update 2>/dev/null || sudo -u www-data php /var/www/nextcloud/occ upgrade 2>/dev/null || echo 'Automatic update not available; use ncp-config for manual update.'"

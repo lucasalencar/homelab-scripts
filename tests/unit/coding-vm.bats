@@ -274,8 +274,18 @@ EOF
   run bash "$REPO_ROOT/coding-vm/update.sh" 2>&1
   [ "$status" -ne 0 ]
   [[ "$output" == *"DNS"* ]]
-  ! grep -q "apt-get upgrade" "$MOCK_LOG"
+  run /usr/bin/grep -q "apt-get upgrade" "$MOCK_LOG"
+  [ "$status" -ne 0 ]
   unset MOCK_QM_GUEST_GETENT_FAIL
+}
+
+@test "coding-vm update hardens guest apt env and conffiles" {
+  /usr/bin/grep -q "DEBIAN_FRONTEND=noninteractive" "$REPO_ROOT/coding-vm/update.sh"
+  /usr/bin/grep -q "LC_ALL=C" "$REPO_ROOT/coding-vm/update.sh"
+  /usr/bin/grep -q "UCF_FORCE_CONFFOLD=1" "$REPO_ROOT/coding-vm/update.sh"
+  /usr/bin/grep -q "APT_LISTCHANGES_FRONTEND=none" "$REPO_ROOT/coding-vm/update.sh"
+  /usr/bin/grep -q "Dpkg::Options::=--force-confdef" "$REPO_ROOT/coding-vm/update.sh"
+  /usr/bin/grep -q "Dpkg::Options::=--force-confold" "$REPO_ROOT/coding-vm/update.sh"
 }
 
 # -------------------------------------------------------------------

@@ -20,8 +20,8 @@ fi
 log_info "Identified Container ID: $container_id"
 
 log_step "Running apt update and upgrade inside container $container_id..."
-pct exec "$container_id" -- apt update
-pct exec "$container_id" -- apt upgrade -y
+container_apt "$container_id" update
+container_apt "$container_id" upgrade -y
 
 # The community ct/pulse.sh dispatches on pveversion: on the host it
 # creates a new container, inside the container it runs update_script().
