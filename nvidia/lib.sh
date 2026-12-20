@@ -24,8 +24,9 @@ nvidia_cuda_repo_line() { echo "deb [signed-by=$(nvidia_cuda_keyring)] https://d
 
 # Headless compute stack + headers installed by install.sh / update.sh.
 # Usage: apt-get install -y $(nvidia_driver_packages)
+# Note: no Debian firmware-* here, pve-firmware conflicts with them.
 nvidia_driver_packages() {
-    echo "proxmox-headers-$(nvidia_uname_r) pve-headers nvidia-driver-cuda nvidia-kernel-open-dkms firmware-nvidia-graphics nvtop"
+    echo "proxmox-headers-$(nvidia_uname_r) pve-headers nvidia-driver-cuda nvidia-kernel-open-dkms nvtop"
 }
 
 # Enables the NVIDIA CUDA network repository (idempotent).

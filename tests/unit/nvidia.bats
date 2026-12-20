@@ -84,7 +84,9 @@ _fake_dev_nodes() {
   /bin/grep -q "nvidia-kernel-open-dkms" "$MOCK_LOG"
   /bin/grep -q "proxmox-headers-7.0.14-17-pve" "$MOCK_LOG"
   /bin/grep -q "pve-headers" "$MOCK_LOG"
-  /bin/grep -q "firmware-nvidia-graphics" "$MOCK_LOG"
+  # pve-firmware conflicts with Debian firmware-*, so it must never be installed.
+  run /bin/grep "firmware-nvidia-graphics" "$MOCK_LOG"
+  [ "$status" -ne 0 ]
   /bin/grep -q "^update-initramfs" "$MOCK_LOG"
   /bin/grep -Eq '(^|[[:space:]])non-free($|[[:space:]])' "$NVIDIA_DEBIAN_SOURCES"
   /bin/grep -q "blacklist nouveau" "$NVIDIA_MODPROBE_CONF"
@@ -228,6 +230,8 @@ _fake_dev_nodes() {
   /bin/grep -q "nvidia-driver-cuda" "$MOCK_LOG"
   /bin/grep -q "nvidia-kernel-open-dkms" "$MOCK_LOG"
   /bin/grep -q "proxmox-headers-7.0.14-17-pve" "$MOCK_LOG"
+  run /bin/grep "firmware-nvidia-graphics" "$MOCK_LOG"
+  [ "$status" -ne 0 ]
   /bin/grep -q "nvidia-smi" "$MOCK_LOG"
   /bin/grep -q "developer.download.nvidia.com" "$NVIDIA_CUDA_SOURCES"
 }
