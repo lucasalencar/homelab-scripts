@@ -338,11 +338,36 @@ wait_vm_ready() {
     return 1
 }
 
+APT_NONINTERACTIVE_ENV=(DEBIAN_FRONTEND=noninteractive LC_ALL=C UCF_FORCE_CONFFOLD=1 APT_LISTCHANGES_FRONTEND=none)
+APT_NONINTERACTIVE_OPTS=(-o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold")
+
+# Runs apt-get on the host without prompts and preserving local config files.
+# Usage: apt_get_noninteractive <apt-get args...>
+apt_get_noninteractive() {
+    env "${APT_NONINTERACTIVE_ENV[@]}" apt-get "${APT_NONINTERACTIVE_OPTS[@]}" "$@"
+}
+
+# Runs apt-get inside a container with the same noninteractive defaults.
+# Usage: container_apt <container_id> <apt-get args...>
+container_apt() {
+    local container_id="${1:-}"
+    if [ -z "$container_id" ]; then
+        log_error "container_apt: missing container_id"
+        return 1
+    fi
+    shift
+    if [ "$#" -eq 0 ]; then
+        log_error "container_apt: missing apt-get arguments"
+        return 1
+    fi
+    pct exec "$container_id" -- env "${APT_NONINTERACTIVE_ENV[@]}" apt-get "${APT_NONINTERACTIVE_OPTS[@]}" "$@"
+}
+
 # Runs a command in a VM via the guest agent, surviving the exec timeout.
 # qm guest exec waits at most --timeout seconds; when it fires it prints
 # {"pid": N} while the guest keeps running the command. This polls
 # exec-status until the command exits and returns the guest exit code, so
-# long upgrades don't abort the caller. Prints the final result JSON.
+# long upgrades don't abort the caller. Streams the guest's stdout/stderr.
 # Poll interval honors GUEST_EXEC_WAIT_SLEEP (default 10s, instant under mocks).
 # Usage: guest_exec_wait <vmid> [timeout_secs] [max_polls] -- <command> [args...]
 guest_exec_wait() {
@@ -389,7 +414,15 @@ guest_exec_wait() {
             return 1
         fi
     fi
-    echo "$result"
+    local out_data err_data
+    out_data=$(echo "$result" | jq -r '.["out-data"] // empty' 2>/dev/null || true)
+    err_data=$(echo "$result" | jq -r '.["err-data"] // empty' 2>/dev/null || true)
+    if [ -n "$out_data" ]; then
+        printf '%s\n' "$out_data"
+    fi
+    if [ -n "$err_data" ]; then
+        printf '%s\n' "$err_data" >&2
+    fi
     exitcode=$(echo "$result" | jq -r '.exitcode // 1' 2>/dev/null || true)
     if ! [[ "$exitcode" =~ ^[0-9]+$ ]]; then
         exitcode=1

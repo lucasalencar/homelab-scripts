@@ -22,14 +22,16 @@ log_info "Identified Container ID: $container_id"
 
 # 2. Execute update inside the container
 log_step "Running apt update and upgrade inside container $container_id..."
-pct exec "$container_id" -- apt update
-pct exec "$container_id" -- apt upgrade -y
+container_apt "$container_id" update
+container_apt "$container_id" upgrade -y
 
 # 3. Specifically update CasaOS components if needed
 # CasaOS usually updates via its own script or via apt if installed that way.
 # The community script installs it via the official installer which uses a mix.
 # But running the official update script is safer for CasaOS.
 log_step "Running CasaOS update script..."
-pct exec "$container_id" -- bash -c "curl -fsSL https://get.casaos.io/update | bash"
+# Variables expand inside the container shell, not the host shell.
+# shellcheck disable=SC2016
+pct exec "$container_id" -- bash -c 'set -euo pipefail; tmp=$(mktemp); trap "rm -f $tmp" EXIT; curl -fsSL https://get.casaos.io/update -o "$tmp"; bash "$tmp"'
 
 log_success "CasaOS update and synchronization process complete!"

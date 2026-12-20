@@ -39,8 +39,8 @@ log_step "Running apt update and upgrade inside VM $vm_id..."
 # prompt would hang the guest-side command indefinitely.
 # guest_exec_wait survives the qm exec timeout by polling exec-status until
 # the guest command exits, then mirrors its exit code.
-guest_exec_wait "$vm_id" 120 30 -- env DEBIAN_FRONTEND=noninteractive apt-get update
-guest_exec_wait "$vm_id" 600 180 -- env DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
-guest_exec_wait "$vm_id" 300 30 -- snap refresh 2>/dev/null || log_warning "snap refresh skipped."
+guest_exec_wait "$vm_id" 120 30 -- env DEBIAN_FRONTEND=noninteractive LC_ALL=C UCF_FORCE_CONFFOLD=1 APT_LISTCHANGES_FRONTEND=none apt-get update
+guest_exec_wait "$vm_id" 600 180 -- env DEBIAN_FRONTEND=noninteractive LC_ALL=C UCF_FORCE_CONFFOLD=1 APT_LISTCHANGES_FRONTEND=none apt-get -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade -y
+guest_exec_wait "$vm_id" 300 30 -- env LC_ALL=C snap refresh 2>/dev/null || log_warning "snap refresh skipped."
 
 log_success "Coding VM update process complete!"

@@ -21,7 +21,8 @@ log_info "Container ID: $container_id"
 
 # Update OS packages first
 log_step "Running apt update && apt upgrade inside container $container_id..."
-pct exec "$container_id" -- bash -c 'apt update && apt upgrade -y'
+container_apt "$container_id" update
+container_apt "$container_id" upgrade -y
 
 # Per-app GH release update
 log_step "Checking Starr app releases (Prowlarr, Sonarr, Radarr, Bazarr, Seerr)..."

@@ -100,5 +100,8 @@ teardown() {
   export MOCK_PCT_LIST=$'VMID       Status     Lock         Name\n101        running                 nextcloud'
   export MOCK_PCT_CONFIG="hostname: nextcloud"
   run bash "$REPO_ROOT/nextcloud/update.sh" 2>&1
-  [ "$status" -eq 0 ] || [[ "$output" == *"nextcloud"* ]]
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Nextcloud update process complete"* ]]
+  /usr/bin/grep -q "pct exec 101 -- env .*apt-get .*update$" "$MOCK_LOG"
+  /usr/bin/grep -q "pct exec 101 -- env .*apt-get .*upgrade -y$" "$MOCK_LOG"
 }

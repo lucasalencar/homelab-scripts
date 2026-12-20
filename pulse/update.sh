@@ -20,15 +20,17 @@ fi
 log_info "Identified Container ID: $container_id"
 
 log_step "Running apt update and upgrade inside container $container_id..."
-pct exec "$container_id" -- apt update
-pct exec "$container_id" -- apt upgrade -y
+container_apt "$container_id" update
+container_apt "$container_id" upgrade -y
 
 # The community ct/pulse.sh dispatches on pveversion: on the host it
 # creates a new container, inside the container it runs update_script().
 # Running it on the host here would clone instead of update, so exec
 # inside the existing container where it takes the update path.
 log_step "Updating Pulse in place inside container $container_id..."
-pct exec "$container_id" -- bash -c 'curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/pulse.sh | bash'
+# Variables expand inside the container shell, not the host shell.
+# shellcheck disable=SC2016
+pct exec "$container_id" -- bash -c 'set -euo pipefail; tmp=$(mktemp); trap "rm -f $tmp" EXIT; curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/pulse.sh -o "$tmp"; bash "$tmp"'
 
 log_success "Pulse update process complete!"
 

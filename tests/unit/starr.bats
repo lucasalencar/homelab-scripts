@@ -150,6 +150,8 @@ net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:5B:60:36,ip=dhcp"
 
   run bash "$REPO_ROOT/starr/update.sh" 2>&1
   [ "$status" -eq 0 ]
+  /usr/bin/grep -q "pct exec 105 -- env .*apt-get .*update$" "$MOCK_LOG"
+  /usr/bin/grep -q "pct exec 105 -- env .*apt-get .*upgrade -y$" "$MOCK_LOG"
   /usr/bin/grep -q "pct push 105.*container/update.sh" "$MOCK_LOG"
   /usr/bin/grep -q "pct exec 105 -- bash /tmp/update.sh" "$MOCK_LOG"
 }

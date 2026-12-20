@@ -88,8 +88,8 @@ COMMUNITY_CT="https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main
 
   run bash "$REPO_ROOT/pulse/update.sh" 2>&1
   [ "$status" -eq 0 ]
-  /usr/bin/grep -q "pct exec 107 -- apt update" "$MOCK_LOG"
-  /usr/bin/grep -q "pct exec 107 -- apt upgrade -y" "$MOCK_LOG"
+  /usr/bin/grep -q "pct exec 107 -- env .*apt-get .*update$" "$MOCK_LOG"
+  /usr/bin/grep -q "pct exec 107 -- env .*apt-get .*upgrade -y$" "$MOCK_LOG"
 }
 
 @test "pulse update re-runs the community script when container exists" {

@@ -522,7 +522,7 @@ net0: name=eth0,bridge=vmbr0,ip=10.0.0.99/24,ip=10.0.0.99"
   unset MOCK_QM_GUEST_EXEC_TIMEOUT MOCK_QM_GUEST_EXEC_STATUS MOCK_QM_GUEST_EXEC_OUTPUT
   run bash -c 'source "$REPO_ROOT/common/functions.sh"; guest_exec_wait 201 30 3 -- true'
   [ "$status" -eq 0 ]
-  [[ "$output" == *'"exitcode": 0'* ]]
+  [[ "$output" != *'"exitcode"'* ]]
   grep -q "^qm guest exec 201" "$MOCK_LOG"
 }
 
@@ -531,6 +531,8 @@ net0: name=eth0,bridge=vmbr0,ip=10.0.0.99/24,ip=10.0.0.99"
   export MOCK_QM_GUEST_EXEC_OUTPUT='{"out-data": "", "err-data": "E: boom", "exitcode": 100, "exited": 1}'
   run bash -c 'source "$REPO_ROOT/common/functions.sh"; guest_exec_wait 201 30 3 -- apt-get upgrade -y'
   [ "$status" -eq 100 ]
+  [[ "$output" == *"E: boom"* ]]
+  [[ "$output" != *'"exitcode"'* ]]
   unset MOCK_QM_GUEST_EXEC_OUTPUT
 }
 
@@ -541,7 +543,8 @@ net0: name=eth0,bridge=vmbr0,ip=10.0.0.99/24,ip=10.0.0.99"
   run bash -c 'source "$REPO_ROOT/common/functions.sh"; guest_exec_wait 201 30 3 -- apt-get upgrade -y'
   [ "$status" -eq 0 ]
   grep -q "^qm guest exec-status 201 1568" "$MOCK_LOG"
-  [[ "$output" == *'"out-data": "done"'* ]]
+  [[ "$output" == *"done"* ]]
+  [[ "$output" != *'"out-data"'* ]]
   unset MOCK_QM_GUEST_EXEC_TIMEOUT MOCK_QM_GUEST_EXEC_STATUS
 }
 
@@ -551,6 +554,8 @@ net0: name=eth0,bridge=vmbr0,ip=10.0.0.99/24,ip=10.0.0.99"
   export MOCK_QM_GUEST_EXEC_STATUS='{"exited": 1, "exitcode": 100, "out-data": "", "err-data": "E: boom"}'
   run bash -c 'source "$REPO_ROOT/common/functions.sh"; guest_exec_wait 201 30 3 -- apt-get upgrade -y'
   [ "$status" -eq 100 ]
+  [[ "$output" == *"E: boom"* ]]
+  [[ "$output" != *'"err-data"'* ]]
   unset MOCK_QM_GUEST_EXEC_TIMEOUT MOCK_QM_GUEST_EXEC_STATUS
 }
 

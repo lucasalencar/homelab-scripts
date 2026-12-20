@@ -60,5 +60,8 @@ teardown() {
   export MOCK_PCT_LIST=$'VMID       Status     Lock         Name\n102        running                 casaos'
   export MOCK_PCT_CONFIG="hostname: casaos"
   run bash "$REPO_ROOT/casa-os/update.sh" 2>&1
-  [ "$status" -eq 0 ] || [[ "$output" == *"casaos"* ]] || [[ "$output" == *"CasaOS"* ]]
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"CasaOS update and synchronization process complete"* ]]
+  /usr/bin/grep -q "pct exec 102 -- env .*apt-get .*update$" "$MOCK_LOG"
+  /usr/bin/grep -q "pct exec 102 -- env .*apt-get .*upgrade -y$" "$MOCK_LOG"
 }

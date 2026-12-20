@@ -20,8 +20,8 @@ fi
 echo "Identified Container ID: $container_id"
 
 echo "Running apt update and upgrade inside container $container_id..."
-pct exec "$container_id" -- apt update
-pct exec "$container_id" -- apt upgrade -y
+container_apt "$container_id" update
+container_apt "$container_id" upgrade -y
 
 echo "Upgrading Caddy binary..."
 pct exec "$container_id" -- caddy upgrade
