@@ -1,13 +1,19 @@
 #!/bin/bash
 # shellcheck disable=SC2015  # A && log || log is intentional: log is echo and cannot fail
-set -e
+set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
+export LC_ALL=C
+export UCF_FORCE_CONFFOLD=1
+export APT_LISTCHANGES_FRONTEND=none
 
 log() { echo "[starr-update] $*"; }
 
 # Dependencies of starr/container/configure.py (migrates CTs provisioned before ruamel)
 log "Ensuring configure dependencies..."
-apt install -y python3-ruamel.yaml
+apt-get \
+    -o Dpkg::Options::="--force-confdef" \
+    -o Dpkg::Options::="--force-confold" \
+    install -y python3-ruamel.yaml
 
 ARCH=$(dpkg --print-architecture 2>/dev/null || uname -m)
 case "$ARCH" in
@@ -22,7 +28,7 @@ log "Detected arch: $ARCH -> Servarr arch: $SERVARR_ARCH"
 ensure_sqlite_compat() {
     local target="$1"
     local glibc_version glibc_major glibc_minor
-    glibc_version=$(ldd --version 2>/dev/null | awk '/ldd/{print $NF}' | head -1)
+    glibc_version=$(ldd --version 2>/dev/null | awk '/ldd/{print $NF}' | head -1 || true)
     glibc_major=$(echo "$glibc_version" | cut -d. -f1)
     glibc_minor=$(echo "$glibc_version" | cut -d. -f2)
     if [ -n "$glibc_major" ] && { [ "$glibc_major" -lt 2 ] || { [ "$glibc_major" -eq 2 ] && [ "${glibc_minor:-0}" -lt 38 ]; }; }; then
@@ -63,25 +69,46 @@ update_servarr() {
         return 1
     fi
 
-    systemctl stop "$service" 2>/dev/null || true
-
-    if [ -d "$target" ] && [ "$(ls -A "$target" 2>/dev/null)" ]; then
-        find "$target" -mindepth 1 -delete 2>/dev/null || rm -rf "${target:?}/"* 2>/dev/null || true
-    fi
-    mkdir -p "$target"
-
-    local extract="$tmpdir/extract" top entry_count
+    local extract="$tmpdir/extract" top entry_count source
     mkdir -p "$extract"
     if ! tar --no-same-owner -xzf "$archive" -C "$extract" 2>/dev/null; then
-        tar --no-same-owner -xf "$archive" -C "$extract"
+        if ! tar --no-same-owner -xf "$archive" -C "$extract"; then
+            log "  archive extraction failed — keeping the installed version"
+            rm -rf "$tmpdir"
+            return 1
+        fi
     fi
-    top=$(find "$extract" -mindepth 1 -maxdepth 1 | head -1)
+    top=$(find "$extract" -mindepth 1 -maxdepth 1 | head -1 || true)
     entry_count=$(find "$extract" -mindepth 1 -maxdepth 1 | wc -l)
     if [ -d "$top" ] && [ "$entry_count" -eq 1 ]; then
-        cp -r "$top"/* "$target/"
+        source="$top"
     else
-        cp -r "$extract"/* "$target/"
+        source="$extract"
     fi
+    if [ ! -f "$source/$app" ]; then
+        log "  archive missing $app binary — keeping the installed version"
+        rm -rf "$tmpdir"
+        return 1
+    fi
+
+    local backup="${target}.previous"
+    systemctl stop "$service" 2>/dev/null || true
+    rm -rf "$backup"
+    if [ -d "$target" ]; then
+        mv "$target" "$backup"
+    fi
+    mkdir -p "$target"
+    if ! cp -a "$source"/. "$target"/; then
+        rm -rf "$target"
+        if [ -d "$backup" ]; then
+            mv "$backup" "$target"
+        fi
+        systemctl restart "$service" 2>/dev/null || true
+        log "  deploy failed — restored the installed version"
+        rm -rf "$tmpdir"
+        return 1
+    fi
+    rm -rf "$backup"
     chmod 775 "$target"
     rm -rf "$tmpdir"
 
@@ -116,47 +143,58 @@ if [ -d /opt/bazarr ] || [ -d /var/lib/bazarr ]; then
     log "  URL: https://github.com/morpheus65535/bazarr/releases/latest/download/bazarr.zip"
     baz_tmpdir=$(mktemp -d)
     baz_archive="$baz_tmpdir/bazarr.zip"
-    if curl -fsSL -o "$baz_archive" "https://github.com/morpheus65535/bazarr/releases/latest/download/bazarr.zip"; then
-        systemctl stop bazarr 2>/dev/null || true
-        # Clear code but keep the venv dir; stale pyc/source is rebuilt below
-        if [ -d /opt/bazarr ]; then
-            find /opt/bazarr -mindepth 1 -maxdepth 1 ! -name venv -exec rm -rf {} + 2>/dev/null || true
-        fi
-        mkdir -p /opt/bazarr "$baz_tmpdir/bazextract"
-        unzip -q -o "$baz_archive" -d "$baz_tmpdir/bazextract"
-        baz_entries=$(find "$baz_tmpdir/bazextract" -mindepth 1 -maxdepth 1 | wc -l)
-        baz_top=$(find "$baz_tmpdir/bazextract" -mindepth 1 -maxdepth 1 | head -1)
-        if [ "$baz_entries" -eq 1 ] && [ -d "$baz_top" ]; then
-            cp -r "$baz_top"/* /opt/bazarr/
-        else
-            cp -r "$baz_tmpdir/bazextract"/* /opt/bazarr/
-        fi
-        chmod 775 /opt/bazarr
-        mkdir -p /var/lib/bazarr
-        chmod 775 /opt/bazarr /var/lib/bazarr
-        sed -i.bak "s/--only-binary=Pillow//g" /opt/bazarr/requirements.txt 2>/dev/null || true
-        if [ ! -d /opt/bazarr/venv ]; then
-            python3 -m venv /opt/bazarr/venv
-        fi
-        /opt/bazarr/venv/bin/pip install --upgrade pip -q
-        /opt/bazarr/venv/bin/pip install -r /opt/bazarr/requirements.txt -q
-        /opt/bazarr/venv/bin/pip install psycopg2-binary -q 2>/dev/null || true
-        if grep -q "ExecStart=/usr/bin/python3" /etc/systemd/system/bazarr.service 2>/dev/null; then
-            sed -i "s|ExecStart=/usr/bin/python3 /opt/bazarr/bazarr.py|ExecStart=/opt/bazarr/venv/bin/python3 /opt/bazarr/bazarr.py|g" /etc/systemd/system/bazarr.service
-            systemctl daemon-reload
-        fi
-        if ! systemctl restart bazarr 2>/dev/null; then
-            systemctl start bazarr
-        fi
-        if systemctl is-active --quiet bazarr; then
-            log "  bazarr: active"
-        else
-            log "  bazarr: not active after restart"
-            failed=1
-        fi
-    else
+    if ! curl -fsSL -o "$baz_archive" "https://github.com/morpheus65535/bazarr/releases/latest/download/bazarr.zip"; then
         log "  download failed — keeping the installed version"
         failed=1
+    else
+        mkdir -p "$baz_tmpdir/bazextract"
+        if ! unzip -q -o "$baz_archive" -d "$baz_tmpdir/bazextract"; then
+            log "  archive extraction failed — keeping the installed version"
+            failed=1
+        else
+            baz_entries=$(find "$baz_tmpdir/bazextract" -mindepth 1 -maxdepth 1 | wc -l)
+            baz_top=$(find "$baz_tmpdir/bazextract" -mindepth 1 -maxdepth 1 | head -1 || true)
+            if [ "$baz_entries" -eq 1 ] && [ -d "$baz_top" ]; then
+                baz_source="$baz_top"
+            else
+                baz_source="$baz_tmpdir/bazextract"
+            fi
+            if [ ! -f "$baz_source/bazarr.py" ]; then
+                log "  archive missing bazarr.py — keeping the installed version"
+                failed=1
+            else
+                systemctl stop bazarr 2>/dev/null || true
+                # Clear code but keep the venv dir; stale pyc/source is rebuilt below
+                if [ -d /opt/bazarr ]; then
+                    find /opt/bazarr -mindepth 1 -maxdepth 1 ! -name venv -exec rm -rf {} + 2>/dev/null || true
+                fi
+                mkdir -p /opt/bazarr
+                cp -a "$baz_source"/. /opt/bazarr/
+                chmod 775 /opt/bazarr
+                mkdir -p /var/lib/bazarr
+                chmod 775 /opt/bazarr /var/lib/bazarr
+                sed -i.bak "s/--only-binary=Pillow//g" /opt/bazarr/requirements.txt 2>/dev/null || true
+                if [ ! -d /opt/bazarr/venv ]; then
+                    python3 -m venv /opt/bazarr/venv
+                fi
+                /opt/bazarr/venv/bin/pip install --upgrade pip -q
+                /opt/bazarr/venv/bin/pip install -r /opt/bazarr/requirements.txt -q
+                /opt/bazarr/venv/bin/pip install psycopg2-binary -q 2>/dev/null || true
+                if grep -q "ExecStart=/usr/bin/python3" /etc/systemd/system/bazarr.service 2>/dev/null; then
+                    sed -i "s|ExecStart=/usr/bin/python3 /opt/bazarr/bazarr.py|ExecStart=/opt/bazarr/venv/bin/python3 /opt/bazarr/bazarr.py|g" /etc/systemd/system/bazarr.service
+                    systemctl daemon-reload
+                fi
+                if ! systemctl restart bazarr 2>/dev/null; then
+                    systemctl start bazarr
+                fi
+                if systemctl is-active --quiet bazarr; then
+                    log "  bazarr: active"
+                else
+                    log "  bazarr: not active after restart"
+                    failed=1
+                fi
+            fi
+        fi
     fi
     rm -rf "$baz_tmpdir"
 else
@@ -187,12 +225,14 @@ if [ -f /etc/systemd/system/flaresolverr.service ]; then
         refreshed=1
     else
         log "  failed to fetch a valid FlareSolverr release — keeping the installed version"
+        failed=1
     fi
     rm -rf "$fs_tmpdir"
     if systemctl is-active --quiet flaresolverr; then
         log "  flaresolverr: active"
     elif [ "$refreshed" -eq 1 ]; then
         log "  flaresolverr: not active after restart"
+        failed=1
     else
         log "  flaresolverr: untouched (still on the previous version)"
     fi
@@ -210,24 +250,28 @@ if [ -d /opt/seerr ] || [ -f /etc/systemd/system/seerr.service ]; then
         pull_output=$(git -C /opt/seerr pull --ff-only 2>&1) && pull_ok=1 || pull_ok=0
         if [ "$pull_ok" -eq 0 ]; then
             log "  git pull failed — keeping the installed version"
-            echo "$pull_output" | head -3 | while IFS= read -r line; do
+            pull_head=$(printf '%s\n' "$pull_output" | head -n 3 || true)
+            while IFS= read -r line; do
                 log "  $line"
-            done
+            done <<< "$pull_head"
+            failed=1
         elif echo "$pull_output" | grep -qi "already up to date"; then
             log "  seerr already current — no restart needed"
         else
             systemctl stop seerr 2>/dev/null || true
+            seerr_refreshed=0
             (
                 cd /opt/seerr
                 export CYPRESS_INSTALL_BINARY=0
                 pnpm install --frozen-lockfile
                 export NODE_OPTIONS="--max-old-space-size=3072"
                 pnpm build
-            ) && refreshed=1 || refreshed=0
-            if [ "$refreshed" -eq 1 ]; then
+            ) && seerr_refreshed=1 || seerr_refreshed=0
+            if [ "$seerr_refreshed" -eq 1 ]; then
                 log "  seerr rebuilt from latest source"
             else
                 log "  seerr rebuild failed — restarting previous install"
+                failed=1
             fi
             if ! systemctl restart seerr 2>/dev/null; then
                 systemctl start seerr 2>/dev/null || true
