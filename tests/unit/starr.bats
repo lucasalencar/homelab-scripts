@@ -300,6 +300,50 @@ net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:5B:60:36,ip=dhcp"
   /usr/bin/grep -qi "no caddy" "$REPO_ROOT/starr/install.sh"
 }
 
+@test "starr container scripts limit the /tmp tmpfs" {
+  for script in provision.sh update.sh; do
+    /usr/bin/grep -q "^limit_tmp_tmpfs() {" "$REPO_ROOT/starr/container/$script"
+    /usr/bin/grep -q "^limit_tmp_tmpfs$" "$REPO_ROOT/starr/container/$script"
+    /usr/bin/grep -q "STARR_TMPFS_SIZE:-512M" "$REPO_ROOT/starr/container/$script"
+    run bash -n "$REPO_ROOT/starr/container/$script"
+    [ "$status" -eq 0 ]
+  done
+}
+
+@test "starr limit_tmp_tmpfs caps /tmp and remounts it" {
+  export MOCK_ROOT="$MOCK_TMPDIR"
+  /bin/mkdir -p "$MOCK_ROOT/systemd"
+  printf 'tmpfs /tmp tmpfs rw,nosuid,nodev,nr_inodes=1048576 0 0\n' > "$MOCK_ROOT/mounts"
+
+  eval "$(awk '/^limit_tmp_tmpfs\(\)/,/^}/' "$REPO_ROOT/starr/container/provision.sh")"
+  log() { :; }
+
+  export STARR_TMP_MOUNTS_FILE="$MOCK_ROOT/mounts"
+  export STARR_TMP_MOUNT_DROPIN="$MOCK_ROOT/systemd/tmp.mount.d/limit.conf"
+
+  limit_tmp_tmpfs
+
+  /usr/bin/grep -q 'size=512M' "$STARR_TMP_MOUNT_DROPIN"
+  /usr/bin/grep -q 'remount,size=512M /tmp' "$MOCK_LOG"
+}
+
+@test "starr limit_tmp_tmpfs skips size limit when /tmp is not tmpfs" {
+  export MOCK_ROOT="$MOCK_TMPDIR"
+  /bin/mkdir -p "$MOCK_ROOT/systemd"
+  printf 'ext4 /dev/root /tmp ext4 rw 0 0\n' > "$MOCK_ROOT/mounts"
+
+  eval "$(awk '/^limit_tmp_tmpfs\(\)/,/^}/' "$REPO_ROOT/starr/container/provision.sh")"
+  log() { :; }
+  export STARR_TMP_MOUNTS_FILE="$MOCK_ROOT/mounts"
+  export STARR_TMP_MOUNT_DROPIN="$MOCK_ROOT/systemd/tmp.mount.d/limit.conf"
+
+  limit_tmp_tmpfs
+
+  [ ! -f "$STARR_TMP_MOUNT_DROPIN" ]
+  run /usr/bin/grep -q 'remount,size=512M' "$MOCK_LOG"
+  [ "$status" -ne 0 ]
+}
+
 @test "starr README documents FlareSolverr port, Caddy exclusion and Prowlarr tagging" {
   /usr/bin/grep -q "8191" "$REPO_ROOT/starr/README.md"
   /usr/bin/grep -qi "flaresolverr" "$REPO_ROOT/starr/README.md"

@@ -47,6 +47,41 @@ ensure_sqlite_compat() {
     fi
 }
 
+# Caps /tmp tmpfs so a leak cannot exhaust the container memory.
+limit_tmp_tmpfs() {
+    local tmp_size="${STARR_TMPFS_SIZE:-512M}"
+    local mounts_file="${STARR_TMP_MOUNTS_FILE:-/proc/mounts}"
+    local mount_dropin="${STARR_TMP_MOUNT_DROPIN:-/etc/systemd/system/tmp.mount.d/limit.conf}"
+
+    if ! [[ "$tmp_size" =~ ^[0-9]+[KMG]?$ ]]; then
+        log "  WARNING: invalid STARR_TMPFS_SIZE '$tmp_size' — skipping /tmp tmpfs limit"
+        return 0
+    fi
+
+    local is_tmpfs=0 _dev _mp _fstype _rest
+    while read -r _dev _mp _fstype _rest; do
+        if [ "$_mp" = "/tmp" ] && [ "$_fstype" = "tmpfs" ]; then
+            is_tmpfs=1
+            break
+        fi
+    done < "$mounts_file"
+    if [ "$is_tmpfs" != "1" ]; then
+        log "  /tmp is not tmpfs — skipping tmpfs size limit"
+        return 0
+    fi
+
+    local desired
+    desired="[Mount]
+Options=mode=1777,strictatime,nosuid,nodev,size=${tmp_size},nr_inodes=1m"
+    mkdir -p "$(dirname "$mount_dropin")"
+    if [ ! -f "$mount_dropin" ] || [ "$(cat "$mount_dropin" 2>/dev/null || true)" != "$desired" ]; then
+        printf '%s\n' "$desired" > "$mount_dropin"
+        log "  Limiting /tmp tmpfs to $tmp_size"
+    fi
+    systemctl daemon-reload
+    mount -o "remount,size=${tmp_size}" /tmp 2>/dev/null || log "  WARNING: could not remount /tmp now — limit applies on next boot"
+}
+
 # Deploy the latest Servarr tarball over /opt/<app>, preserving the data dir.
 # Usage: update_servarr <App> <service> <download_url> <target> <data_dir>
 update_servarr() {
@@ -200,6 +235,8 @@ if [ -d /opt/bazarr ] || [ -d /var/lib/bazarr ]; then
 else
     log "bazarr not installed — skipping"
 fi
+
+limit_tmp_tmpfs
 
 # FlareSolverr has no self-update: stage the latest prebuilt release, validate it,
 # then swap it into place so a failed download never empties /opt

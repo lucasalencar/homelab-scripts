@@ -159,6 +159,8 @@ Tags are what enable the proxy: Prowlarr keeps it disabled unless the proxy carr
 
 FlareSolverr is third-party software and upstream reports Cloudflare actively targets it; if it stops solving challenges, try another base URL for the affected indexer instead.
 
+The container caps `/tmp` tmpfs at `512M` (see `starr/container/provision.sh`) so a leak cannot exhaust its memory.
+
 ### 3. Sonarr / Radarr
 
 - Settings -> Media Management -> Root Folder: `/data/media/Series` and `/data/media/Movies`
