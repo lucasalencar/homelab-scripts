@@ -76,7 +76,7 @@ teardown() {
   run bash "$REPO_ROOT/starr/sync-pulse-service-availability.sh"
   [ "$status" -eq 0 ]
   /usr/bin/grep -q "PUT" "$MOCK_LOG"
-  /usr/bin/grep -q "t1" "$MOCK_LOG"
+  /usr/bin/grep -q "/api/availability-targets/t1" "$MOCK_LOG"
 }
 
 @test "sync-pulse-service-availability warns but syncs when a port is not listening" {
@@ -98,8 +98,8 @@ teardown() {
   run bash "$REPO_ROOT/starr/sync-pulse-service-availability.sh" --prune
   [ "$status" -eq 0 ]
   /usr/bin/grep -q "DELETE" "$MOCK_LOG"
-  /usr/bin/grep -q "t9" "$MOCK_LOG"
-  run /usr/bin/grep -q "t8" "$MOCK_LOG"
+  /usr/bin/grep -q "/api/availability-targets/t9" "$MOCK_LOG"
+  run /usr/bin/grep -q "/api/availability-targets/t8" "$MOCK_LOG"
   [ "$status" -ne 0 ]
 }
 
