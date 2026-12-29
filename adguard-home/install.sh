@@ -28,9 +28,5 @@ ensure_static_ip "$container_id" "${ADGUARD_STATIC_IP:-192.168.31.22/24}" "${LAN
 log_success "Installation completed for AdGuard Home (ID: $container_id)."
 
 echo ""
-log_step "Running upstream DNS setup..."
-bash "$SCRIPT_DIR/setup-upstream.sh"
-
-echo ""
-log_step "Running DNS rewrite setup..."
-bash "$SCRIPT_DIR/setup-dns.sh"
+log_step "Configuring AdGuard Home..."
+bash "$SCRIPT_DIR/configure.sh"

@@ -5,11 +5,134 @@ source "$(dirname "$0")/../mock_lib.sh"
 mock_log "curl" "$@"
 
 is_pulse_api=0
+is_adguard_api=0
 for arg in "$@"; do
   case "$arg" in
     *"/api/availability-targets"*) is_pulse_api=1 ;;
+    *"/control/"*) is_adguard_api=1 ;;
   esac
 done
+
+if [ "$is_adguard_api" = "1" ]; then
+  out_file=""
+  cookie_jar=""
+  cookie_in=""
+  write_code=0
+  prev=""
+  for arg in "$@"; do
+    case "$prev" in
+      -o|--output) out_file="$arg" ;;
+      -c|--cookie-jar) cookie_jar="$arg" ;;
+      -b|--cookie) cookie_in="$arg" ;;
+      -w|--write-out) write_code=1 ;;
+    esac
+    prev="$arg"
+  done
+  url=""
+  for arg in "$@"; do
+    case "$arg" in
+      http://*|https://*) url="$arg"; break ;;
+    esac
+  done
+  code=200
+  body=""
+  case "$url" in
+    */control/login)
+      code="${MOCK_ADGUARD_LOGIN_HTTP:-200}"
+      body='{}'
+      if [ "$code" = "200" ] && [ -n "$cookie_jar" ]; then
+        /bin/mkdir -p "$(/usr/bin/dirname "$cookie_jar")" 2>/dev/null || true
+        printf '# mock AdGuard cookie\n' > "$cookie_jar"
+      fi
+      ;;
+    */control/status)
+      if [ -n "${MOCK_ADGUARD_SESSION_HTTP:-}" ]; then
+        code="$MOCK_ADGUARD_SESSION_HTTP"
+      elif [ -n "$cookie_in" ] && [ -f "$cookie_in" ]; then
+        code=200
+      else
+        code=401
+      fi
+      ;;
+    */control/querylog/config)
+      code="${MOCK_ADGUARD_GET_HTTP:-200}"
+      if [ -n "${MOCK_ADGUARD_QUERYLOG_CONFIG:-}" ]; then
+        body="$MOCK_ADGUARD_QUERYLOG_CONFIG"
+      else
+        body='{"enabled":true,"interval":2592000000,"anonymize_client_ip":false,"ignored":[],"ignored_enabled":false}'
+      fi
+      ;;
+    */control/querylog/config/update)
+      code="${MOCK_ADGUARD_PUT_HTTP:-200}"
+      ;;
+    */control/dns_info)
+      code="${MOCK_ADGUARD_DNS_INFO_HTTP:-200}"
+      if [ -n "${MOCK_ADGUARD_DNS_INFO:-}" ]; then
+        body="$MOCK_ADGUARD_DNS_INFO"
+      else
+        body='{"upstream_dns":["1.1.1.1"],"upstream_dns_file":""}'
+      fi
+      ;;
+    */control/dns_config)
+      code="${MOCK_ADGUARD_DNS_CONFIG_HTTP:-200}"
+      ;;
+    */control/rewrite/settings)
+      code="${MOCK_ADGUARD_REWRITE_SETTINGS_HTTP:-200}"
+      if [ -n "${MOCK_ADGUARD_REWRITE_SETTINGS:-}" ]; then
+        body="$MOCK_ADGUARD_REWRITE_SETTINGS"
+      else
+        body='{"enabled":true}'
+      fi
+      ;;
+    */control/rewrite/settings/update)
+      code="${MOCK_ADGUARD_REWRITE_SETTINGS_UPDATE_HTTP:-200}"
+      ;;
+    */control/rewrite/list)
+      code="${MOCK_ADGUARD_REWRITE_LIST_HTTP:-200}"
+      if [ -n "${MOCK_ADGUARD_REWRITES:-}" ]; then
+        body="$MOCK_ADGUARD_REWRITES"
+      else
+        body='[]'
+      fi
+      ;;
+    */control/rewrite/update)
+      code="${MOCK_ADGUARD_REWRITE_UPDATE_HTTP:-200}"
+      ;;
+    */control/rewrite/add)
+      code="${MOCK_ADGUARD_REWRITE_HTTP:-200}"
+      ;;
+    */control/filtering/status)
+      code="${MOCK_ADGUARD_FILTERING_STATUS_HTTP:-200}"
+      if [ -n "${MOCK_ADGUARD_FILTERING_STATUS:-}" ]; then
+        body="$MOCK_ADGUARD_FILTERING_STATUS"
+      else
+        body='{"enabled":true,"interval":24,"filters":[{"id":1,"enabled":true,"name":"AdGuard DNS filter","url":"https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt","rules_count":10},{"id":2,"enabled":true,"name":"AdAway Default Blocklist","url":"https://adguardteam.github.io/HostlistsRegistry/assets/filter_2.txt","rules_count":10}],"whitelist_filters":[],"user_rules":[]}'
+      fi
+      ;;
+    */control/filtering/config)
+      code="${MOCK_ADGUARD_FILTERING_CONFIG_HTTP:-200}"
+      ;;
+    */control/filtering/add_url)
+      code="${MOCK_ADGUARD_ADD_FILTER_HTTP:-200}"
+      ;;
+    */control/filtering/set_url)
+      code="${MOCK_ADGUARD_SET_FILTER_HTTP:-200}"
+      ;;
+    *)
+      code="${MOCK_ADGUARD_HTTP:-200}"
+      body='{}'
+      ;;
+  esac
+  if [ -n "$out_file" ] && [ "$out_file" != "/dev/null" ]; then
+    printf '%s' "$body" > "$out_file"
+  fi
+  if [ "$write_code" = "1" ]; then
+    printf '%s' "$code"
+  elif [ -z "$out_file" ] || [ "$out_file" = "/dev/null" ]; then
+    printf '%s' "$body"
+  fi
+  exit 0
+fi
 
 if [ "$is_pulse_api" = "1" ]; then
   method="GET"
